@@ -1,0 +1,46 @@
+workflows:
+  build-unsigned-ipa:
+    name: Build unsigned IPA
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      xcode: latest
+      vars:
+        HOMEBREW_NO_AUTO_UPDATE: "1"
+    scripts:
+      - name: Show Xcode version
+        script: |
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+      - name: Install XcodeGen
+        script: brew install xcodegen
+      - name: Generate Xcode project
+        script: xcodegen generate
+      - name: Build app (unsigned)
+        script: |
+          xcodebuild \
+            -project LocalOnThe8s.xcodeproj \
+            -scheme LocalOnThe8s \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            build
+      - name: Package IPA
+        script: |
+          APP_PATH=$(find build -name "LocalOnThe8s.app" -type d | head -n 1)
+          echo "App: $APP_PATH"
+          test -n "$APP_PATH"
+          ls "$APP_PATH"
+          test -f "$APP_PATH/Resources/index.html"
+          /usr/libexec/PlistBuddy -c "Print :UILaunchScreen" "$APP_PATH/Info.plist"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleDisplayName" "$APP_PATH/Info.plist"
+          /usr/libexec/PlistBuddy -c "Print :NSLocationWhenInUseUsageDescription" "$APP_PATH/Info.plist"
+          rm -rf Payload LocalOnThe8s.ipa
+          mkdir Payload
+          cp -R "$APP_PATH" Payload/
+          zip -qry LocalOnThe8s.ipa Payload
+          ls -lh LocalOnThe8s.ipa
+    artifacts:
+      - LocalOnThe8s.ipa
